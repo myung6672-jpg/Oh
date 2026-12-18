@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>인쇄술 유무에 따른 종교개혁 확산 시뮬레이션</title>
+  <!-- Tailwind CSS 로드 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Inter 및 Noto Sans KR) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f6f4ef; /* 따뜻한 오프화이트 배경 */
+      color: #1e293b; /* 짙은 슬레이트 텍스트 */
+    }
+    /* 커스텀 슬라이더 스타일 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      background: #cbd5e1;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1e293b;
+      cursor: pointer;
+      border: 3px solid #f6f4ef;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    /* SVG 파동 애니메이션 */
+    @keyframes pulseRing {
+      0% { transform: scale(0.8); opacity: 0.75; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 2.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    /* 연결선 점선 흐름 */
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    .dash-flow {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 1.2s linear infinite;
+    }
+    /* 스크롤바 최소화 */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- 전체 컨테이너 -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+    <!-- 1. 상단 헤더 -->
+    <header class="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <span class="inline-block text-xs font-semibold tracking-wider uppercase px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 mb-2">
+            역사적 매체 환경 가상 시뮬레이션
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            인쇄술 유무에 따른 종교개혁 확산 시뮬레이션
+          </h1>
+          <p class="mt-1.5 text-sm sm:text-base text-slate-600">
+            마르틴 루터의 1517년 이후 전개 양상을 얀 후스(1402~1415)의 매체 조건과 비교한다.
+          </p>
+        </div>
+
+        <!-- 인쇄술 OFF / ON 토글 스위치 (기본값: OFF) -->
+        <div class="flex items-center bg-stone-100 p-1.5 rounded-xl border border-stone-200 self-start md:self-center">
+          <button id="btn-mode-off" type="button"
+            class="px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 bg-amber-800 text-white shadow-sm">
+            인쇄술 OFF<br class="sm:hidden"> <span class="font-normal opacity-90">(필사·구술 기반)</span>
+          </button>
+          <button id="btn-mode-on" type="button"
+            class="px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900">
+            인쇄술 ON<br class="sm:hidden"> <span class="font-normal opacity-80">(활판 인쇄 기반)</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. 핵심 컨트롤 패널 -->
+    <section class="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center gap-4">
+        <!-- 재생 / 초기화 버튼 -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-play" type="button"
+            class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer">
+            <svg id="icon-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+            </svg>
+            <span id="play-label">자동 재생</span>
+          </button>
+          <button id="btn-reset" type="button"
+            class="px-3.5 py-2.5 rounded-xl bg-stone-100 text-slate-700 border border-stone-200 text-sm font-medium hover:bg-stone-200 transition-colors cursor-pointer">
+            초기화
+          </button>
+        </div>
+
+        <!-- 시간 슬라이더 (0 ~ 100 연속값으로 부드러운 확산 구현, 0~5단계 매핑) -->
+        <div class="flex-1 space-y-1.5">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700">
+            <span>진행 시점: <span id="current-date-label" class="text-amber-800">1517년 10월</span></span>
+            <span id="current-stage-badge" class="px-2 py-0.5 rounded-md bg-stone-100 text-slate-600">0단계 · 발단</span>
+          </div>
+          <input id="time-slider" type="range" min="0" max="100" step="1" value="0" class="w-full">
+          <div class="flex justify-between text-[11px] text-slate-400 px-0.5">
+            <span>1517.10</span>
+            <span>1518</span>
+            <span>1519</span>
+            <span>1521</span>
+            <span>1522</span>
+            <span>1525</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1~5단계 퀵 버튼 -->
+      <div class="flex flex-wrap gap-2 pt-2 border-t border-stone-100">
+        <button data-stage="1" class="stage-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-100 text-slate-700 hover:bg-stone-200 transition-colors cursor-pointer">
+          1단계 · 전파 속도와 수단
+        </button>
+        <button data-stage="2" class="stage-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-100 text-slate-700 hover:bg-stone-200 transition-colors cursor-pointer">
+          2단계 · 언어의 장벽과 대중화
+        </button>
+        <button data-stage="3" class="stage-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-100 text-slate-700 hover:bg-stone-200 transition-colors cursor-pointer">
+          3단계 · 정치·사회적 배경과 제후의 계산
+        </button>
+        <button data-stage="4" class="stage-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-100 text-slate-700 hover:bg-stone-200 transition-colors cursor-pointer">
+          4단계 · 경제적 동맹의 유무
+        </button>
+        <button data-stage="5" class="stage-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-100 text-slate-700 hover:bg-stone-200 transition-colors cursor-pointer">
+          5단계 · 결과 및 타임라인 요약
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 메인 시각화 영역 (2단 레이아웃) -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- 좌측: 신성로마제국 및 주변 유럽 지도 (SVG) -->
+      <div class="lg:col-span-7 bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-base font-bold text-slate-900">유럽 사상 확산 및 통제 지도</h2>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <span class="flex items-center gap-1.5">
+              <span id="legend-spread-dot" class="w-2.5 h-2.5 rounded-full bg-amber-700"></span>
+              <span id="legend-spread-text">필사·구술 확산</span>
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+              교황청의 공식 제재·통제
+            </span>
+          </div>
+        </div>
+
+        <!-- SVG 지도 컨테이너 -->
+        <div class="relative w-full aspect-[4/3] bg-[#ebe6da] rounded-xl overflow-hidden border border-stone-300">
+          <svg id="europe-map" viewBox="0 0 800 600" class="w-full h-full select-none">
+            <!-- 배경 바다/육지 추상 지형 -->
+            <rect x="0" y="0" width="800" height="600" fill="#dfe6e9"/>
+            <!-- 간략화된 서유럽·중부유럽 대륙 실루엣 -->
+            <path d="M 110,90 L 210,70 L 260,120 L 220,175 L 130,170 Z" fill="#f3efe6" stroke="#c8c2b4" stroke-width="2"/> <!-- 브리튼 섬 -->
+            <path d="M 150,210 L 310,185 L 400,145 L 490,110 L 610,115 L 720,170 L 760,340 L 690,460 L 580,470 L 530,540 L 440,570 L 390,470 L 320,440 L 210,470 L 140,420 L 115,310 Z" fill="#f3efe6" stroke="#c8c2b4" stroke-width="2"/>
+            <!-- 신성로마제국 경계 영역 (점선) -->
+            <path d="M 330,175 L 485,155 L 590,220 L 605,345 L 490,425 L 365,405 L 315,310 Z"
+                  fill="rgba(148, 163, 184, 0.08)" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 5"/>
+            <text x="455" y="210" font-size="13" fill="#64748b" font-weight="600" text-anchor="middle" opacity="0.7">신성로마제국</text>
+
+            <!-- 도시 간 상업망/대학망 연결선 레이어 -->
+            <g id="network-lines" stroke="#cbd5e1" stroke-width="1.8"></g>
+
+            <!-- 확산 파동 레이어 (비텐베르크 발) -->
+            <g id="spread-waves"></g>
+
+            <!-- 통제/제재 파동 레이어 (로마 발) -->
+            <g id="control-waves"></g>
+
+            <!-- 도시 노드 레이어 -->
+            <g id="city-nodes"></g>
+          </svg>
+
+          <!-- 지도 좌하단 상태 오버레이 -->
+          <div id="map-status-pill" class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm border border-stone-200 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm">
+            비텐베르크에서 라틴어 95개조 반박문이 작성되었다.
+          </div>
+        </div>
+      </div>
+
+      <!-- 우측: 실시간 지표 대시보드 & 단계별 객관적 분석 패널 -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- 실시간 수치 카드 (2x2 그리드) -->
+        <div class="grid grid-cols-2 gap-3">
+          <!-- 유통 부수 -->
+          <div class="bg-white border border-stone-200 rounded-xl p-4 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">추정 유통 부수</div>
+            <div id="metric-copies" class="mt-1 text-xl sm:text-2xl font-bold text-slate-900">1부</div>
+            <div id="metric-copies-sub" class="mt-0.5 text-[11px] text-slate-500">필사본 원본</div>
+          </div>
+          <!-- 확산 반경 -->
+          <div class="bg-white border border-stone-200 rounded-xl p-4 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">주요 확산 반경</div>
+            <div id="metric-radius" class="mt-1 text-xl sm:text-2xl font-bold text-slate-900">0 km</div>
+            <div id="metric-radius-sub" class="mt-0.5 text-[11px] text-slate-500">비텐베르크 대학 내</div>
+          </div>
+          <!-- 언어 비율 -->
+          <div class="bg-white border border-stone-200 rounded-xl p-4 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">언어 비율 (라틴어 / 독일어)</div>
+            <div class="mt-1.5 flex items-baseline justify-between text-xs font-semibold">
+              <span class="text-slate-700">라틴어 <span id="metric-latin">100</span>%</span>
+              <span id="metric-german-label" class="text-amber-800">독일어 <span id="metric-german">0</span>%</span>
+            </div>
+            <div class="mt-1.5 w-full h-2.5 bg-slate-200 rounded-full overflow-hidden flex">
+              <div id="bar-latin" class="h-full bg-slate-600 transition-all duration-300" style="width: 100%"></div>
+              <div id="bar-german" class="h-full bg-amber-700 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+          <!-- 경제적 동맹 수준 -->
+          <div class="bg-white border border-stone-200 rounded-xl p-4 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">유통·경제적 동맹 수준</div>
+            <div id="metric-alliance" class="mt-1 text-lg sm:text-xl font-bold text-slate-900">매우 낮음</div>
+            <div id="metric-alliance-sub" class="mt-0.5 text-[11px] text-slate-500">필사 노동의 기존 교회 의존</div>
+          </div>
+        </div>
+
+        <!-- 단계별 객관적 분석 패널 -->
+        <div class="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+            <div>
+              <div id="analysis-stage-tag" class="text-xs font-semibold text-slate-500">현재 단계 분석</div>
+              <h3 id="analysis-title" class="text-lg font-bold text-slate-900">1단계 · 전파 속도와 수단</h3>
+            </div>
+          </div>
+
+          <!-- OFF vs ON 비교 카드 -->
+          <div class="space-y-3">
+            <div id="card-off" class="p-3.5 rounded-xl border-2 border-amber-700 bg-amber-50/60 transition-all duration-200">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="w-2 h-2 rounded-full bg-amber-800"></span>
+                <span class="text-xs font-bold text-amber-900">인쇄술 OFF (가상 시나리오 · 후스 조건)</span>
+              </div>
+              <p id="desc-off" class="text-xs sm:text-sm leading-relaxed text-slate-700"></p>
+            </div>
+
+            <div id="card-on" class="p-3.5 rounded-xl border border-stone-200 bg-stone-50/60 transition-all duration-200">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="w-2 h-2 rounded-full bg-rose-700"></span>
+                <span class="text-xs font-bold text-rose-900">인쇄술 ON (실제 역사 · 활판 인쇄 조건)</span>
+              </div>
+              <p id="desc-on" class="text-xs sm:text-sm leading-relaxed text-slate-700"></p>
+            </div>
+          </div>
+
+          <!-- 핵심 요약 한 줄 -->
+          <div class="bg-slate-900 text-slate-100 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed">
+            <span class="font-semibold text-amber-300">비교 요점: </span>
+            <span id="stage-takeaway"></span>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- 하단 푸터 참고 설명 -->
+    <footer class="text-center text-xs text-slate-500 pt-2 pb-4">
+      본 시뮬레이션은 얀 후스의 매체 환경(1402~1415, 설교단·필사본·프라하 대학망)과 루터 종교개혁의 실제 지표(1517~1546, 비텐베르크 출판 약 300만 부)를 비교해 구성한 교육용 가상 모델이다.
+    </footer>
+
+  </div>
+
+  <!-- 시뮬레이션 스크립트 -->
+  <script>
+    // 도시 좌표 및 네트워크 데이터 (SVG viewBox: 800 x 600)
+    const cities = [
+      { id: 'wittenberg', name: '비텐베르크', x: 475, y: 245, role: 'origin' },
+      { id: 'leipzig',    name: '라이프치히', x: 468, y: 280, role: 'hub' },
+      { id: 'nuremberg',  name: '뉘른베르크', x: 445, y: 340, role: 'hub' },
+      { id: 'augsburg',   name: '아우크스부르크', x: 440, y: 385, role: 'hub' },
+      { id: 'worms',      name: '보름스', x: 375, y: 335, role: 'political' },
+      { id: 'prague',     name: '프라하 (후스 거점)', x: 540, y: 300, role: 'huss' },
+      { id: 'zurich',     name: '취리히', x: 385, y: 425, role: 'city' },
+      { id: 'paris',      name: '파리', x: 245, y: 315, role: 'city' },
+      { id: 'london',     name: '런던', x: 195, y: 165, role: 'city' },
+      { id: 'rome',       name: '로마 (교황청)', x: 485, y: 515, role: 'rome' }
+    ];
+
+    // 도시 간 연결선 (상업망·대학망·유통망)
+    const edges = [
+      ['wittenberg', 'leipzig'],
+      ['leipzig', 'nuremberg'],
+      ['leipzig', 'prague'],
+      ['nuremberg', 'augsburg'],
+      ['nuremberg', 'worms'],
+      ['worms', 'paris'],
+      ['worms', 'zurich'],
+      ['augsburg', 'zurich'],
+      ['augsburg', 'rome'],
+      ['zurich', 'rome'],
+      ['paris', 'london'],
+      ['wittenberg', 'worms'],
+      ['prague', 'nuremberg']
+    ];
+
+    // 5단계 객관적 비교 데이터 (모든 문장은 '~다' 평어체로 작성)
+    const stagesData = {
+      1: {
+        range: [0, 20],
+        dateStart: '1517년 10월',
+        dateEnd: '1518년 말',
+        badge: '1단계 · 전파 속도와 수단',
+        title: '1단계 · 전파 속도와 수단',
+        off: '비텐베르크 대학 내 필사본 회람, 서신 교환, 직접 설교에 의존한다. 필사본 한 권을 베끼는 데 수 주가 소요되고 비용이 높기 때문에, 초기 2년 동안 반박문은 소수의 신학자와 수도사 사이에서만 유통된다. 확산 속도가 매우 느려 교회 당국이 대응할 시간적 여유가 충분히 확보된다.',
+        on: '비텐베르크의 95개조 반박문이 인쇄소를 거쳐 2주 만에 독일 전역으로, 1개월 만에 유럽 주요 도시로 퍼진다. 교회 당국의 공식 반응이 나오기 전에 이미 광범위한 공론장이 형성되어 초기 통제가 사실상 어려워진다.',
+        takeaway: '동일한 문서라도 인쇄술의 유무에 따라 초기 확산 속도가 수십 배 이상 벌어진다.',
+        statusOff: '필사본과 구술 설교만으로 비텐베르크 인근에 느리게 퍼지는 중이다.',
+        statusOn: '활판 인쇄망을 통해 반박문이 수 주 만에 독일 전역으로 확산되었다.'
+      },
+      2: {
+        range: [21, 40],
+        dateStart: '1519년',
+        dateEnd: '1520년 초',
+        badge: '2단계 · 언어의 장벽과 대중화',
+        title: '2단계 · 언어의 장벽과 대중화',
+        off: '번역과 수작업 필사에 드는 비용 부담 때문에 문서는 라틴어 중심의 학술 논쟁에 머문다. 루터가 얀 후스(베들레헴 예배당)처럼 독일어로 설교하더라도, 그의 목소리가 닿는 범위는 비텐베르크 반경 수십 km 이내의 평신도로 제한된다.',
+        on: '수요를 노린 인쇄업자들이 라틴어 학술 문서를 즉시 독일어 소책자로 번역해 대량 보급한다. 문자 해독률이 낮은 계층에게도 구술 낭독을 통해 내용이 전달되면서 평신도 독자층과 대중적 인지도가 급격히 확대된다.',
+        takeaway: '인쇄술은 라틴어 중심의 폐쇄적 논쟁을 모국어 기반의 대중적 논의로 전환하는 촉매가 된다.',
+        statusOff: '번역·필사 비용 문제로 라틴어 학술층을 벗어나지 못하고 있다.',
+        statusOn: '독일어 소책자가 대량 보급되며 평신도 층까지 논의가 확장되었다.'
+      },
+      3: {
+        range: [41, 60],
+        dateStart: '1520년 중반',
+        dateEnd: '1521년 초',
+        badge: '3단계 · 정치·사회적 배경과 제후의 계산',
+        title: '3단계 · 정치·사회적 배경과 제후의 계산',
+        off: '대중적 지지 기반이 작센 지역 일부에 국지화된다. 작센 선제후 프리드리히가 황제와 교황청의 압박을 감수하고 루터를 보호할 정치적 명분과 이익이 약해진다. 1521년경 제국회의나 심문 절차에 소환될 경우, 통제 및 침묵 위험이 크게 높아진다.',
+        on: '독일 전역에 형성된 광범위한 여론과 대중적 인지도가 작센 선제후에게 강력한 정치적 보호 명분을 제공한다. 1521년 파문과 보름스 칙령 이후에도 프리드리히 선제후의 보호 아래 바르트부르크 성에서 은신하며 저술과 번역을 지속한다.',
+        takeaway: '정치적 보호의 지속 가능성은 사상이 확보한 대중 여론의 규모와 직접적으로 연동된다.',
+        statusOff: '로마의 공식 제재 및 통제 조치가 비텐베르크 인근까지 도달해 확산을 억제한다.',
+        statusOn: '로마의 제재가 도착하기 전에 이미 광범위한 독일 내 지지 기반이 구축되었다.'
+      },
+      4: {
+        range: [61, 80],
+        dateStart: '1521년 후반',
+        dateEnd: '1522년 9월',
+        badge: '4단계 · 경제적 동맹의 유무',
+        title: '4단계 · 경제적 동맹의 유무',
+        off: '양피지 제작자와 필사가 등 매체 생산층은 주로 기존 교회와 수도원의 주문에 경제적으로 의존한다. 따라서 매체 생산층이 개혁 사상의 편이 아니라 기존 체제에 편입되어 있으며, 정보의 검열과 차단이 훨씬 용이하게 작동한다.',
+        on: '루터의 저작은 높은 판매 수익을 보장하는 핵심 상품이 되어 인쇄업자·서적상과 강한 상업적 동맹을 형성한다. 비텐베르크 출판업자들은 1517~1546년 사이 약 300만 부를 출판하며, 독일어 신약성서(1522)의 대량 재판을 주도한다.',
+        takeaway: '출판 산업의 경제적 이해관계가 개혁 운동과 결합하면서 자생적 유통망이 완성된다.',
+        statusOff: '매체 생산층이 기존 교회에 의존하므로 추가 유통과 번역이 정체된다.',
+        statusOn: '독일어 신약성서가 출간되어 인쇄업자들의 상업적 유통망을 타고 빠르게 재판된다.'
+      },
+      5: {
+        range: [81, 100],
+        dateStart: '1523년',
+        dateEnd: '1525년',
+        badge: '5단계 · 결과 및 타임라인 요약',
+        title: '5단계 · 결과 및 타임라인 요약',
+        off: '루터의 사상은 보헤미아의 후스파 운동과 유사하게 국지적 분파화 과정을 겪거나, 독일 농민전쟁 등과 얽혀 군사적·행정적으로 진압된다. 교황청과 제국의 통제 속에서 제도화된 교회로 성장하지 못하고 지연 또는 소멸할 가능성이 높다.',
+        on: '유럽 전역으로 확산된 종교개혁은 독일어 미사 시행(1525)과 완역 성서 출간(1534) 등을 거치며 영구적으로 제도화된다. 매체, 언어, 정치적 보호, 경제적 동맹이 결합해 근대 유럽의 종교 지형을 재편한다.',
+        takeaway: '종교개혁의 성패는 신학적 논리뿐 아니라 매체·언어·정치·경제적 동맹의 결합 여부가 좌우한다.',
+        statusOff: '국지적 분파로 축소되거나 교회 당국의 통제 아래 침묵·지연되는 결말에 도달한다.',
+        statusOn: '유럽 전역의 유통망 위에서 종교개혁이 제도화된 교회 운동으로 자리 잡는다.'
+      }
+    };
+
+    // 상태 변수
+    let isPrintingOn = false; // 기본값: 인쇄술 OFF
+    let progress = 0; // 0 ~ 100
+    let isPlaying = false;
+    let playTimer = null;
+
+    // DOM 요소 참조
+    const btnModeOff = document.getElementById('btn-mode-off');
+    const btnModeOn = document.getElementById('btn-mode-on');
+    const btnPlay = document.getElementById('btn-play');
+    const playLabel = document.getElementById('play-label');
+    const btnReset = document.getElementById('btn-reset');
+    const timeSlider = document.getElementById('time-slider');
+    const currentDateLabel = document.getElementById('current-date-label');
+    const currentStageBadge = document.getElementById('current-stage-badge');
+    const stageButtons = document.querySelectorAll('.stage-btn');
+
+    const legendSpreadDot = document.getElementById('legend-spread-dot');
+    const legendSpreadText = document.getElementById('legend-spread-text');
+    const mapStatusPill = document.getElementById('map-status-pill');
+
+    const metricCopies = document.getElementById('metric-copies');
+    const metricCopiesSub = document.getElementById('metric-copies-sub');
+    const metricRadius = document.getElementById('metric-radius');
+    const metricRadiusSub = document.getElementById('metric-radius-sub');
+    const metricLatin = document.getElementById('metric-latin');
+    const metricGerman = document.getElementById('metric-german');
+    const metricGermanLabel = document.getElementById('metric-german-label');
+    const barLatin = document.getElementById('bar-latin');
+    const barGerman = document.getElementById('bar-german');
+    const metricAlliance = document.getElementById('metric-alliance');
+    const metricAllianceSub = document.getElementById('metric-alliance-sub');
+
+    const analysisTitle = document.getElementById('analysis-title');
+    const descOff = document.getElementById('desc-off');
+    const descOn = document.getElementById('desc-on');
+    const stageTakeaway = document.getElementById('stage-takeaway');
+    const cardOff = document.getElementById('card-off');
+    const cardOn = document.getElementById('card-on');
+
+    const svgLines = document.getElementById('network-lines');
+    const svgSpreadWaves = document.getElementById('spread-waves');
+    const svgControlWaves = document.getElementById('control-waves');
+    const svgCityNodes = document.getElementById('city-nodes');
+
+    // 초기 SVG 정적 요소(연결선, 도시 노드) 렌더링
+    function initMap() {
+      const cityMap = Object.fromEntries(cities.map(c => [c.id, c]));
+
+      // 연결선 생성
+      svgLines.innerHTML = edges.map(([a, b]) => {
+        const ca = cityMap[a], cb = cityMap[b];
+        return `<line id="edge-${a}-${b}" x1="${ca.x}" y1="${ca.y}" x2="${cb.x}" y2="${cb.y}" stroke="#cbd5e1" stroke-width="1.8" />`;
+      }).join('');
+
+      // 도시 노드 생성
+      svgCityNodes.innerHTML = cities.map(c => {
+        const fill = c.id === 'wittenberg' ? '#991b1b' : (c.id === 'rome' ? '#334155' : (c.id === 'prague' ? '#92400e' : '#64748b'));
+        const r = (c.id === 'wittenberg' || c.id === 'rome') ? 8 : 5.5;
+        const textOffset = c.id === 'rome' ? 20 : (c.id === 'wittenberg' ? -13 : 16);
+        return `
+          <g class="city-node" data-id="${c.id}">
+            <circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${fill}" stroke="#ffffff" stroke-width="2" />
+            <text x="${c.x}" y="${c.y + textOffset}" font-size="${c.id === 'wittenberg' || c.id === 'rome' ? 12 : 11}"
+                  font-weight="${c.id === 'wittenberg' || c.id === 'rome' ? '700' : '500'}"
+                  fill="#1e293b" text-anchor="middle">${c.name}</text>
+          </g>
+        `;
+      }).join('');
+    }
+
+    // 현재 progress에 해당하는 단계(1~5) 반환
+    function getStage(val) {
+      if (val <= 20) return 1;
+      if (val <= 40) return 2;
+      if (val <= 60) return 3;
+      if (val <= 80) return 4;
+      return 5;
+    }
+
+    // 진행률에 따른 날짜 문자열 계산
+    function getDateText(val) {
+      if (val === 0) return '1517년 10월';
+      if (val <= 15) return '1517년 11~12월';
+      if (val <= 25) return '1518년';
+      if (val <= 40) return '1519년';
+      if (val <= 55) return '1520년';
+      if (val <= 70) return '1521년';
+      if (val <= 85) return '1522년';
+      return '1525년';
+    }
+
+    // UI 및 지도 애니메이션 갱신
+    function updateSimulation() {
+      const stageNum = getStage(progress);
+      const stageInfo = stagesData[stageNum];
+      const norm = progress / 100; // 0.0 ~ 1.0
+
+      // 날짜 및 배지 갱신
+      currentDateLabel.textContent = getDateText(progress);
+      currentDateLabel.className = isPrintingOn ? 'text-rose-800' : 'text-amber-800';
+      currentStageBadge.textContent = stageInfo.badge;
+
+      // 퀵 버튼 강조
+      stageButtons.forEach(btn => {
+        const s = Number(btn.dataset.stage);
+        if (s === stageNum) {
+          btn.className = isPrintingOn
+            ? 'stage-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-800 text-white shadow-sm cursor-pointer'
+            : 'stage-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-800 text-white shadow-sm cursor-pointer';
+        } else {
+          btn.className = 'stage-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-100 text-slate-700 hover:bg-stone-200 transition-colors cursor-pointer';
+        }
+      });
+
+      // 범례 및 카드 강조
+      if (isPrintingOn) {
+        legendSpreadDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-700';
+        legendSpreadText.textContent = '활판 인쇄 확산';
+        cardOn.className = 'p-3.5 rounded-xl border-2 border-rose-700 bg-rose-50/70 transition-all duration-200';
+        cardOff.className = 'p-3.5 rounded-xl border border-stone-200 bg-stone-50/60 opacity-80 transition-all duration-200';
+        mapStatusPill.textContent = stageInfo.statusOn;
+      } else {
+        legendSpreadDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-700';
+        legendSpreadText.textContent = '필사·구술 확산';
+        cardOff.className = 'p-3.5 rounded-xl border-2 border-amber-700 bg-amber-50/70 transition-all duration-200';
+        cardOn.className = 'p-3.5 rounded-xl border border-stone-200 bg-stone-50/60 opacity-80 transition-all duration-200';
+        mapStatusPill.textContent = stageInfo.statusOff;
+      }
+
+      // 단계 설명 텍스트 갱신
+      analysisTitle.textContent = stageInfo.title;
+      descOff.textContent = stageInfo.off;
+      descOn.textContent = stageInfo.on;
+      stageTakeaway.textContent = stageInfo.takeaway;
+
+      // 실시간 지표 계산
+      if (isPrintingOn) {
+        // 인쇄술 ON: 폭발적 증가
+        const copies = progress === 0 ? 1 : Math.round(Math.pow(norm, 2.2) * 3000000);
+        const radius = progress === 0 ? 0 : Math.min(1150, Math.round(Math.pow(norm, 0.55) * 1150));
+        const germanPct = Math.min(82, Math.round(Math.pow(norm, 0.65) * 82));
+        const latinPct = 100 - germanPct;
+
+        metricCopies.textContent = copies >= 10000 ? `${Math.round(copies / 10000).toLocaleString()}만 부` : `${copies.toLocaleString()}부`;
+        metricCopiesSub.textContent = '비텐베르크 및 유럽 인쇄본 누적 추정';
+        metricRadius.textContent = `${radius.toLocaleString()} km`;
+        metricRadiusSub.textContent = radius > 600 ? '독일 전역 및 서유럽 주요 도시' : '신성로마제국 핵심 도시권';
+        metricLatin.textContent = latinPct;
+        metricGerman.textContent = germanPct;
+        metricGermanLabel.className = 'text-rose-800';
+        barLatin.style.width = `${latinPct}%`;
+        barGerman.style.width = `${germanPct}%`;
+        barGerman.className = 'h-full bg-rose-700 transition-all duration-300';
+
+        metricAlliance.textContent = progress < 15 ? '형성 초기' : (progress < 60 ? '높음' : '매우 높음');
+        metricAllianceSub.textContent = '인쇄업자·서적상의 상업적 수익과 결합';
+      } else {
+        // 인쇄술 OFF: 필사·구술 기반의 매우 완만한 증가
+        const copies = progress === 0 ? 1 : Math.round(norm * 180) + 2;
+        const radius = progress === 0 ? 0 : Math.min(190, Math.round(norm * 190));
+        const germanPct = Math.min(18, Math.round(norm * 18));
+        const latinPct = 100 - germanPct;
+
+        metricCopies.textContent = `${copies.toLocaleString()}부`;
+        metricCopiesSub.textContent = '수작업 필사본 누적 추정';
+        metricRadius.textContent = `${radius.toLocaleString()} km`;
+        metricRadiusSub.textContent = '비텐베르크 및 인근 대학·교구';
+        metricLatin.textContent = latinPct;
+        metricGerman.textContent = germanPct;
+        metricGermanLabel.className = 'text-amber-800';
+        barLatin.style.width = `${latinPct}%`;
+        barGerman.style.width = `${germanPct}%`;
+        barGerman.className = 'h-full bg-amber-700 transition-all duration-300';
+
+        metricAlliance.textContent = '매우 낮음';
+        metricAllianceSub.textContent = '필사 노동의 기존 교회 의존 유지';
+      }
+
+      // 지도 파동 애니메이션 갱신
+      const witt = { x: 475, y: 245 };
+      const prague = { x: 540, y: 300 };
+      const rome = { x: 485, y: 515 };
+
+      if (isPrintingOn) {
+        // 인쇄술 ON: 붉은색 확산 파동이 광범위하게 팽창
+        const rMain = progress === 0 ? 10 : 18 + Math.pow(norm, 0.55) * 340;
+        svgSpreadWaves.innerHTML = `
+          <circle cx="${witt.x}" cy="${witt.y}" r="${rMain}" fill="rgba(190, 18, 60, 0.14)" stroke="rgba(190, 18, 60, 0.45)" stroke-width="2" />
+          <circle cx="${witt.x}" cy="${witt.y}" r="${Math.max(8, rMain * 0.55)}" fill="rgba(190, 18, 60, 0.18)" />
+          <circle cx="${witt.x}" cy="${witt.y}" r="12" fill="rgba(190, 18, 60, 0.45)" class="pulse-ring" />
+        `;
+        // 로마의 제재 파동 (1520년경부터 출발하지만 확산 규모보다 작음)
+        const ctrlNorm = Math.max(0, (progress - 40) / 60);
+        const rCtrl = ctrlNorm * 140;
+        svgControlWaves.innerHTML = ctrlNorm > 0 ? `
+          <circle cx="${rome.x}" cy="${rome.y}" r="${rCtrl}" fill="rgba(51, 65, 85, 0.12)" stroke="#475569" stroke-width="1.8" stroke-dasharray="4 4" />
+        ` : '';
+      } else {
+        // 인쇄술 OFF: 비텐베르크와 프라하 인근에만 옅고 좁은 황토색 파동
+        const rWitt = progress === 0 ? 8 : 12 + norm * 65;
+        const rPrague = progress === 0 ? 6 : 10 + norm * 42;
+        svgSpreadWaves.innerHTML = `
+          <circle cx="${witt.x}" cy="${witt.y}" r="${rWitt}" fill="rgba(180, 83, 9, 0.16)" stroke="rgba(180, 83, 9, 0.5)" stroke-width="1.5" />
+          <circle cx="${prague.x}" cy="${prague.y}" r="${rPrague}" fill="rgba(180, 83, 9, 0.10)" stroke="rgba(180, 83, 9, 0.35)" stroke-width="1.2" stroke-dasharray="3 3" />
+          <circle cx="${witt.x}" cy="${witt.y}" r="10" fill="rgba(180, 83, 9, 0.35)" class="pulse-ring" />
+        `;
+        // 로마의 공식 제재 및 통제 파동이 1520년경(progress ~ 35)부터 먼저 비텐베르크에 도달
+        const ctrlNorm = Math.max(0, (progress - 28) / 72);
+        const rCtrl = ctrlNorm * 295;
+        svgControlWaves.innerHTML = ctrlNorm > 0 ? `
+          <circle cx="${rome.x}" cy="${rome.y}" r="${rCtrl}" fill="rgba(51, 65, 85, 0.14)" stroke="#334155" stroke-width="2" stroke-dasharray="6 4" />
+        ` : '';
+      }
+
+      // 연결선 강조 효과
+      edges.forEach(([a, b]) => {
+        const el = document.getElementById(`edge-${a}-${b}`);
+        if (!el) return;
+        if (isPrintingOn && progress > 12) {
+          el.setAttribute('stroke', '#be123c');
+          el.setAttribute('stroke-width', '2.4');
+          el.classList.add('dash-flow');
+        } else if (!isPrintingOn && (a === 'wittenberg' && b === 'leipzig' || a === 'leipzig' && b === 'prague') && progress > 20) {
+          el.setAttribute('stroke', '#b45309');
+          el.setAttribute('stroke-width', '2.2');
+          el.classList.remove('dash-flow');
+        } else {
+          el.setAttribute('stroke', '#cbd5e1');
+          el.setAttribute('stroke-width', '1.8');
+          el.classList.remove('dash-flow');
+        }
+      });
+    }
+
+    // 모드 전환 핸들러
+    function setMode(on) {
+      isPrintingOn = on;
+      if (on) {
+        btnModeOn.className = 'px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 bg-rose-800 text-white shadow-sm';
+        btnModeOff.className = 'px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900';
+      } else {
+        btnModeOff.className = 'px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 bg-amber-800 text-white shadow-sm';
+        btnModeOn.className = 'px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900';
+      }
+      updateSimulation();
+    }
+
+    // 자동 재생 / 일시정지
+    function togglePlay() {
+      if (isPlaying) {
+        clearInterval(playTimer);
+        isPlaying = false;
+        playLabel.textContent = '자동 재생';
+      } else {
+        if (progress >= 100) progress = 0;
+        isPlaying = true;
+        playLabel.textContent = '일시정지';
+        playTimer = setInterval(() => {
+          progress += 1;
+          timeSlider.value = progress;
+          updateSimulation();
+          if (progress >= 100) {
+            clearInterval(playTimer);
+            isPlaying = false;
+            playLabel.textContent = '자동 재생';
+          }
+        }, 90);
+      }
+    }
+
+    // 이벤트 바인딩
+    btnModeOff.addEventListener('click', () => setMode(false));
+    btnModeOn.addEventListener('click', () => setMode(true));
+    btnPlay.addEventListener('click', togglePlay);
+
+    btnReset.addEventListener('click', () => {
+      if (isPlaying) togglePlay();
+      progress = 0;
+      timeSlider.value = 0;
+      updateSimulation();
+    });
+
+    timeSlider.addEventListener('input', (e) => {
+      progress = Number(e.target.value);
+      updateSimulation();
+    });
+
+    stageButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = Number(btn.dataset.stage);
+        const targetVal = stagesData[s].range[1] - 5;
+        progress = targetVal;
+        timeSlider.value = progress;
+        updateSimulation();
+      });
+    });
+
+    // 초기화 실행
+    initMap();
+    updateSimulation();
+  </script>
+</body>
+</html>
